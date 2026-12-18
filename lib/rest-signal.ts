@@ -27,36 +27,44 @@ export function sendRestCompletionSignal(
   }
 }
 
-/**
- * Creates a countdown sound: 3 pleasant beeps with pauses (like "beep... beep... beep").
- * Each beep: 500ms sine wave at 880Hz with smooth envelope.
- * Gap between beeps: 500ms silence.
- * Total duration: ~3 seconds.
- */
-export function createRestCompletionSound(audioContext: AudioContext): OscillatorNode[] {
-  const oscillators: OscillatorNode[] = []
-  const frequency = 880        // A5 - pleasant, clear tone
-  const beepDuration = 0.50    // 500ms beep
-  const gapDuration = 0.50     // 500ms pause between beeps
-  const startTime = audioContext.currentTime
+const BEEP_COUNT = 3
+const BEEP_DURATION_S = 0.5
+const BEEP_GAP_S = 0.5
+const BEEP_FREQUENCY_HZ = 880
+const MAX_LATE_SOUND_MS = 2000
 
-  for (let i = 0; i < 3; i++) {
+// Time from the first beep start to the last beep end.
+export const REST_SOUND_LEAD_IN_S = BEEP_COUNT * BEEP_DURATION_S + (BEEP_COUNT - 1) * BEEP_GAP_S
+
+/**
+ * Returns how many seconds from now the sound should start so that it ends exactly
+ * at restEndsAt, or null when the rest ended too long ago for the sound to be useful.
+ */
+export function getRestSoundStartDelayS(restEndsAt: number, now: number): number | null {
+  if (now - restEndsAt > MAX_LATE_SOUND_MS) return null
+  return Math.max(0, (restEndsAt - now) / 1000 - REST_SOUND_LEAD_IN_S)
+}
+
+export function createRestCompletionSound(audioContext: AudioContext, startDelayS = 0): OscillatorNode[] {
+  const oscillators: OscillatorNode[] = []
+  const startTime = audioContext.currentTime + startDelayS
+
+  for (let i = 0; i < BEEP_COUNT; i++) {
     const osc = audioContext.createOscillator()
     const gain = audioContext.createGain()
 
     osc.type = 'sine'
-    osc.frequency.value = frequency
+    osc.frequency.value = BEEP_FREQUENCY_HZ
 
-    const beepTime = startTime + i * (beepDuration + gapDuration)
+    const beepTime = startTime + i * (BEEP_DURATION_S + BEEP_GAP_S)
 
-    // Smooth envelope: 10ms attack, sustain, exponential decay to end
     gain.gain.setValueAtTime(0, beepTime)
     gain.gain.linearRampToValueAtTime(0.3, beepTime + 0.01)
-    gain.gain.exponentialRampToValueAtTime(0.01, beepTime + beepDuration)
+    gain.gain.exponentialRampToValueAtTime(0.01, beepTime + BEEP_DURATION_S)
 
     osc.connect(gain).connect(audioContext.destination)
     osc.start(beepTime)
-    osc.stop(beepTime + beepDuration + 0.05)
+    osc.stop(beepTime + BEEP_DURATION_S + 0.05)
 
     oscillators.push(osc)
   }
@@ -65,23 +73,41 @@ export function createRestCompletionSound(audioContext: AudioContext): Oscillato
 }
 
 /**
- * Plays the rest completion sound (3 beeps with pauses).
- * Returns a Promise that resolves when all beeps finish.
- * Handles AudioContext suspension (required on iOS after user interaction).
+ * Schedules the rest sound on the audio clock, which keeps running while JS timers are
+ * throttled (screen off). Returns a function that cancels the scheduled sound.
  */
-export async function playRestCompletionSound(audioContext: AudioContext): Promise<void> {
-  if (audioContext.state === 'suspended') {
-    await audioContext.resume()
+export function scheduleRestCompletionSound(audioContext: AudioContext, startDelayS: number): () => void {
+  const oscillators = createRestCompletionSound(audioContext, startDelayS)
+  return () => {
+    for (const osc of oscillators) {
+      try {
+        osc.stop()
+        osc.disconnect()
+      } catch {
+        // Already stopped
+      }
+    }
   }
+}
 
-  const oscillators = createRestCompletionSound(audioContext)
-  const lastOsc = oscillators[oscillators.length - 1]
-
-  return new Promise((resolve) => {
-    lastOsc.onended = () => resolve()
-    // Fallback: 3 * (500ms + 500ms) + buffer = ~3.5s
-    setTimeout(resolve, 4000)
-  })
+/**
+ * Plays an inaudible tone so the OS keeps the audio session alive while the rest sound is pending.
+ * Returns a function that stops it.
+ */
+export function startAudioKeepAlive(audioContext: AudioContext): () => void {
+  const osc = audioContext.createOscillator()
+  const gain = audioContext.createGain()
+  gain.gain.value = 0.00001
+  osc.connect(gain).connect(audioContext.destination)
+  osc.start()
+  return () => {
+    try {
+      osc.stop()
+      osc.disconnect()
+    } catch {
+      // Already stopped
+    }
+  }
 }
 
 /**

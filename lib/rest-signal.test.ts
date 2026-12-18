@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { getExpiredRestSignalEnd, sendRestCompletionSignal } from './rest-signal'
+import { REST_SOUND_LEAD_IN_S, getExpiredRestSignalEnd, getRestSoundStartDelayS, sendRestCompletionSignal } from './rest-signal'
 
 describe('rest completion signal', () => {
   it('returns an expired rest end once and ignores skipped or repeated timers', () => {
@@ -17,5 +17,13 @@ describe('rest completion signal', () => {
     expect(sendRestCompletionSignal('vibrate', () => true)).toBe('sent')
     expect(sendRestCompletionSignal('vibrate', () => false)).toBe('unavailable')
     expect(sendRestCompletionSignal('vibrate', () => { throw new Error('unavailable') })).toBe('unavailable')
+  })
+
+  it('starts the sound so that it ends exactly when the rest ends', () => {
+    expect(REST_SOUND_LEAD_IN_S).toBe(2.5)
+    expect(getRestSoundStartDelayS(60_000, 0)).toBeCloseTo(57.5)
+    expect(getRestSoundStartDelayS(60_000, 58_000)).toBe(0)
+    expect(getRestSoundStartDelayS(60_000, 61_500)).toBe(0)
+    expect(getRestSoundStartDelayS(60_000, 62_500)).toBeNull()
   })
 })

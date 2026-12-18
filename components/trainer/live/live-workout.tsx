@@ -30,7 +30,7 @@ import {
 import type {LoggedSet} from '@/lib/trainer-data'
 import type {CardioMetrics, Exercise, ExercisePreferences, ProfileDocument, Workout, WorkoutMode} from '@/lib/schemas'
 import {getCardioSummary} from '@/lib/cardio'
-import {getExpiredRestSignalEnd, sendRestCompletionSignal, playRestCompletionSound, isWebAudioSupported} from '@/lib/rest-signal'
+import {getExpiredRestSignalEnd, sendRestCompletionSignal, getRestSoundStartDelayS, scheduleRestCompletionSound, startAudioKeepAlive, isWebAudioSupported} from '@/lib/rest-signal'
 import {LiveWorkoutHeader} from './live-workout-header'
 import {ExerciseCard} from './exercise-card'
 import {SetsTable} from './sets-table'
@@ -338,20 +338,35 @@ export function LiveWorkout({ planId, mode, onMinimize, onAbort, onFinish }: Liv
       : undefined
     const vibrateResult = sendRestCompletionSignal(restSignal, vibrate)
 
-    // Sound (Web Audio API)
-    const wantsSound = restSignal === 'sound' || restSignal === 'vibrate+sound'
-    if (wantsSound && audioContextRef.current) {
-      void playRestCompletionSound(audioContextRef.current).catch(() => {
-        // Ignore sound errors
-      })
-    }
-
     setRestSignalNotice(
       vibrateResult === 'unsupported' || vibrateResult === 'unavailable'
         ? 'Przerwa się skończyła. Wibracja nie jest dostępna na tym urządzeniu.'
         : '',
     )
   }, [clockNow, restSignal, session])
+
+  const restEndsAt = session?.restEndsAt ?? null
+  useEffect(() => {
+    const wantsSound = restSignal === 'sound' || restSignal === 'vibrate+sound'
+    if (!wantsSound || restEndsAt === null) return
+
+    let cancelled = false
+    const cleanups: Array<() => void> = []
+
+    void ensureAudioContext().then((ctx) => {
+      if (cancelled || !ctx) return
+      const delayS = getRestSoundStartDelayS(restEndsAt, Date.now())
+      if (delayS === null) return
+      const audioSession = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+      if (audioSession) audioSession.type = 'ambient'
+      cleanups.push(startAudioKeepAlive(ctx), scheduleRestCompletionSound(ctx, delayS))
+    })
+
+    return () => {
+      cancelled = true
+      cleanups.forEach((cleanup) => cleanup())
+    }
+  }, [restEndsAt, restSignal])
 
   const exercise = session?.exercises[index] ?? null
   const sets = exercise?.completedSets ?? []
