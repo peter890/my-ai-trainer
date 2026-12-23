@@ -17,7 +17,9 @@ This is a single-context repo:
 /
 ├── GLOSSARY.md
 ├── docs/adr/
-└── src/
+├── app/
+├── components/
+└── lib/
 ```
 
 ## Use the glossary's vocabulary
