@@ -13,7 +13,7 @@ function formatChartLabel(isoDate: string): string {
   return isoDate.slice(5).replace('-', '.')
 }
 
-function estimateEpleyOneRepMax(weightKg: number, reps: number): number {
+export function estimateEpleyOneRepMax(weightKg: number, reps: number): number {
   return weightKg * (1 + reps / 30)
 }
 

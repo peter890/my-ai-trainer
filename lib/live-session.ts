@@ -30,6 +30,8 @@ export type SessionExercise = {
   completedSets: LoggedSet[]
   completedCardio?: CardioMetrics
   isCardio: boolean
+  /** Cel zapisany w treningu przez nowszą wersję aplikacji, zachowywany przy zapisie. */
+  storedTarget?: Pick<Workout['exercises'][number], 'target_sets' | 'target_reps'>
 }
 
 const restSecondsByType: Record<RestType, number> = {
@@ -156,6 +158,22 @@ export function getWorkoutPlanCatalogError(plan: WorkoutPlan, exercises: Exercis
   return undefined
 }
 
+export function toWorkoutExercises(exercises: SessionExercise[]): Workout['exercises'] {
+  return exercises.map((exercise) => ({
+    exercise_id: exercise.exercise_id,
+    exercise_name: exercise.name,
+    sets: exercise.completedSets.map((set, setIndex) => ({
+      set_number: setIndex + 1,
+      weight_kg: set.weight,
+      reps: set.reps,
+      rir: set.rir,
+    })),
+    note_during_workout: exercise.workoutNote,
+    cardio: exercise.completedCardio,
+    ...exercise.storedTarget,
+  }))
+}
+
 export function prepareInterruptedWorkoutForFinalization(workout: Workout, endTime: string): Workout {
   return WorkoutSchema.parse({
     ...workout,
@@ -239,6 +257,10 @@ export function buildSessionExercises(
       suggested: { weight: performance.suggested.weight, reps: suggestedReps },
       completedSets: performance.currentSets,
       completedCardio: currentExercise?.cardio,
+      storedTarget: currentExercise && {
+        target_sets: currentExercise.target_sets,
+        target_reps: currentExercise.target_reps,
+      },
       isCardio: exercise.category === 'cardio' || exercise.rest_type === 'cardio',
     }
   })

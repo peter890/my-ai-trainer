@@ -1,4 +1,5 @@
 import { WorkoutDashboardStatsSchema, type Workout, type WorkoutDashboardStats } from './schemas'
+import { getWorkoutDurationMs } from './workout-duration'
 
 const weekdayLabels = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd']
 
@@ -49,7 +50,7 @@ export function calculateWorkoutDashboardStats(
 
   const totalDurationMs = currentWeekWorkouts.reduce(
     (total, workout) =>
-      total + Math.max(0, Date.parse(workout.end_time) - Date.parse(workout.start_time) - workout.paused_duration_ms),
+      total + getWorkoutDurationMs(workout),
     0,
   )
   const currentWeek: WorkoutDashboardStats['current_week'] = {

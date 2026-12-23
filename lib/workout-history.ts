@@ -1,8 +1,11 @@
 import { WorkoutLogSchema, type Workout, type WorkoutLog, type WorkoutType } from './schemas'
 import { formatPace, getCardioSummary } from './cardio'
+import { getWorkoutDurationMinutes } from './workout-duration'
 
 function inferWorkoutType(workout: Workout): WorkoutType {
-  if (workout.exercises.some((exercise) => exercise.cardio)) return 'cardio'
+  const hasCardio = workout.exercises.some((exercise) => exercise.cardio)
+  const hasStrength = workout.exercises.some((exercise) => exercise.sets.length > 0)
+  if (hasCardio && !hasStrength) return 'cardio'
   const value = workout.plan_name.toLowerCase()
 
   if (value.includes('pull')) return 'pull'
@@ -52,9 +55,7 @@ export function toWorkoutLog(workout: Workout): WorkoutLog {
           : undefined,
       }
     : undefined
-  const duration = workout.end_time
-    ? Math.max(1, Math.round((Date.parse(workout.end_time) - startedAt.getTime()) / 60000))
-    : 0
+  const duration = workout.end_time ? getWorkoutDurationMinutes(workout) : 0
   const exercises = workout.exercises.map((exercise) => {
     const bestSet = exercise.sets.reduce(
       (best, set) => (!best || set.weight_kg * set.reps > best.weight_kg * best.reps ? set : best),

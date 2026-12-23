@@ -18,6 +18,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { generateWorkoutAnalysis } from '@/lib/ai'
 import { numberFormat } from '@/lib/format'
 import { formatPace, getCardioSummary } from '@/lib/cardio'
+import { countPersonalRecords } from '@/lib/personal-records'
+import { getWorkoutDurationMinutes } from '@/lib/workout-duration'
 import { getAiApiKey, getAiProvider } from '@/lib/local-secrets'
 import { getProfile, getWorkouts, saveWorkout } from '@/lib/repositories'
 import type { Workout, WorkoutInput } from '@/lib/schemas'
@@ -29,7 +31,7 @@ const energyLabels = ['Wyczerpany', 'Zmęczony', 'W normie', 'Dobrze', 'Świetni
 
 type Status = 'idle' | 'loading' | 'saving' | 'done' | 'saved' | 'error'
 
-function getWorkoutSummary(workout: Workout) {
+function getWorkoutSummary(workout: Workout, workouts: Workout[]) {
   const volume = workout.exercises.reduce(
     (sum, exercise) =>
       sum +
@@ -37,10 +39,6 @@ function getWorkoutSummary(workout: Workout) {
     0,
   )
   const sets = workout.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0)
-  const durationMinutes = Math.max(
-    1,
-    Math.round((Date.parse(workout.end_time ?? new Date().toISOString()) - Date.parse(workout.start_time)) / 60000),
-  )
   const cardioSummaries = workout.exercises
     .filter((exercise) => exercise.cardio)
     .map((exercise) => getCardioSummary(exercise.cardio!))
@@ -52,10 +50,10 @@ function getWorkoutSummary(workout: Workout) {
       month: '2-digit',
       year: 'numeric',
     }),
-    duration: durationMinutes,
+    duration: getWorkoutDurationMinutes(workout),
     volume,
     sets,
-    prs: Math.max(0, Math.min(9, Math.ceil(volume / 500))),
+    prs: countPersonalRecords(workout, workouts),
     cardio: cardioSummaries.length > 0
       ? {
           distanceKm: cardioSummaries.reduce((sum, item) => sum + (item.distanceKm ?? 0), 0),
@@ -78,6 +76,7 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
   const [loadError, setLoadError] = useState('')
   const [answerSaveError, setAnswerSaveError] = useState('')
   const [pendingWorkouts, setPendingWorkouts] = useState<Workout[]>([])
+  const [allWorkouts, setAllWorkouts] = useState<Workout[]>([])
   const saveQueue = useRef(Promise.resolve())
   const workout = pendingWorkouts[0] ?? null
 
@@ -87,6 +86,7 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
     void getWorkouts().then((workouts) => {
       if (!active) return
       const pending = getPendingFinalizationWorkouts(workouts)
+      setAllWorkouts(workouts)
       setPendingWorkouts(pending)
       if (pending[0]) {
         setEnergy(pending[0].readiness_energy_score ?? 3)
@@ -227,7 +227,7 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
     ) : null
   }
 
-  const summary = getWorkoutSummary(workout)
+  const summary = getWorkoutSummary(workout, allWorkouts)
 
   return (
     <section aria-labelledby="finalize-title" className="grid gap-4 lg:grid-cols-2">
@@ -334,7 +334,8 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
             />
             <span className="text-muted-foreground">
               Zgadzam się wysłać do wybranego dostawcy AI dane tej sesji (plan, ćwiczenia, serie i czas), ankietę energii i
-              notatki, dane profilu (płeć, wiek, wzrost, aktualna waga, cel, poziom i wykluczone ćwiczenia) oraz
+              notatki po treningu i przy ćwiczeniach, dane profilu (płeć, wiek, wzrost, aktualna waga, cel, poziom,
+              wykluczone ćwiczenia oraz opis kontuzji i ograniczeń) oraz
               podsumowania maksymalnie 3 ostatnich treningów. Klucz API jest przechowywany lokalnie, używany wyłącznie do
               tego żądania i nie trafia do historii ani synchronizacji Drive.
             </span>

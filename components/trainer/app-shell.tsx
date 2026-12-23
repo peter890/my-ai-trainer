@@ -166,7 +166,7 @@ export function AppShell() {
         >
           <span className="flex items-center gap-2">
             <span className="size-2 animate-pulse rounded-full bg-primary-foreground" aria-hidden="true" />
-            Trening w toku — Push A
+            Trening w toku
           </span>
           <ChevronRight className="size-5" aria-hidden="true" />
         </button>
