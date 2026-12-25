@@ -6,6 +6,7 @@ import {
   getSessionRestRemainingMs,
   getWorkoutPlanCatalogError,
   prepareInterruptedWorkoutForFinalization,
+  toWorkoutExercises,
   validateSetDraft,
 } from './live-session'
 import { ExerciseSchema, WorkoutPlanSchema, WorkoutSchema } from './schemas'
@@ -309,5 +310,26 @@ describe('live session plan resolution', () => {
     expect(resumedSessionExercise?.completedSets).toEqual([{ weight: 55, reps: 5, rir: 1 }])
     expect(resumedSessionExercise?.workoutNote).toBe('Nadgarstek bez bólu.')
     expect(resumedSessionExercise?.lastTime).toBe('50 kg × 8, 52.5 kg × 6')
+  })
+})
+
+describe('targets recorded with a workout', () => {
+  it('records the plan target, keeps the one already saved and omits it in free sessions', () => {
+    const [planned] = buildSessionExercises(plan, [benchPress], [])
+    expect(toWorkoutExercises([planned!])[0]).toMatchObject({ target_sets: 3, target_reps: '8-10' })
+
+    const inProgress = WorkoutSchema.parse({
+      id: 'live',
+      start_time: '2026-12-21T18:00:00.000Z',
+      status: 'in_progress',
+      plan_id: plan.id,
+      plan_name: plan.name,
+      exercises: [{ ...toWorkoutExercises([planned!])[0]!, target_sets: 5, target_reps: '5' }],
+    })
+    const [restored] = buildSessionExercises(plan, [benchPress], [inProgress])
+    expect(toWorkoutExercises([restored!])[0]).toMatchObject({ target_sets: 5, target_reps: '5' })
+
+    const free = buildFreeSessionExercise(benchPress.id, [benchPress], [])
+    expect(toWorkoutExercises([free])[0]).not.toHaveProperty('target_reps')
   })
 })

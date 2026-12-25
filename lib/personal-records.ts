@@ -13,8 +13,8 @@ function getBest(sets: LoggedSet[]): Best {
   )
 }
 
-/** Liczba ćwiczeń z Rekordem w danym treningu względem wcześniejszych treningów. */
-export function countPersonalRecords(workout: Workout, workouts: Workout[]): number {
+/** Identyfikatory ćwiczeń z Rekordem w danym treningu względem wcześniejszych treningów. */
+export function getPersonalRecordExerciseIds(workout: Workout, workouts: Workout[]): Set<string> {
   const startedAt = Date.parse(workout.start_time)
   const earlierSets = new Map<string, LoggedSet[]>()
   for (const earlier of workouts) {
@@ -35,5 +35,9 @@ export function countPersonalRecords(workout: Workout, workouts: Workout[]): num
       recordExerciseIds.add(exercise.exercise_id)
     }
   }
-  return recordExerciseIds.size
+  return recordExerciseIds
+}
+
+export function countPersonalRecords(workout: Workout, workouts: Workout[]): number {
+  return getPersonalRecordExerciseIds(workout, workouts).size
 }

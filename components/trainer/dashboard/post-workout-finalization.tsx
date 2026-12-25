@@ -21,10 +21,11 @@ import { formatPace, getCardioSummary } from '@/lib/cardio'
 import { countPersonalRecords } from '@/lib/personal-records'
 import { getWorkoutDurationMinutes } from '@/lib/workout-duration'
 import { getAiApiKey, getAiProvider } from '@/lib/local-secrets'
-import { getProfile, getWorkouts, saveWorkout } from '@/lib/repositories'
-import type { Workout, WorkoutInput } from '@/lib/schemas'
+import { getExercises, getProfile, getWorkouts, saveWorkout } from '@/lib/repositories'
+import type { Exercise, Workout, WorkoutInput } from '@/lib/schemas'
 import { createWorkoutSurveyUpdate, getPendingFinalizationWorkouts } from '@/lib/post-workout'
 import { cn } from '@/lib/utils'
+import { WorkoutSummaryPanel } from '../workout-summary-panel'
 import { AiFeedbackCard } from './ai-feedback-card'
 
 const energyLabels = ['Wyczerpany', 'Zmęczony', 'W normie', 'Dobrze', 'Świetnie']
@@ -77,14 +78,16 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
   const [answerSaveError, setAnswerSaveError] = useState('')
   const [pendingWorkouts, setPendingWorkouts] = useState<Workout[]>([])
   const [allWorkouts, setAllWorkouts] = useState<Workout[]>([])
+  const [catalog, setCatalog] = useState<Exercise[]>([])
   const saveQueue = useRef(Promise.resolve())
   const workout = pendingWorkouts[0] ?? null
 
   useEffect(() => {
     let active = true
 
-    void getWorkouts().then((workouts) => {
+    void Promise.all([getWorkouts(), getExercises()]).then(([workouts, exercises]) => {
       if (!active) return
+      setCatalog(exercises)
       const pending = getPendingFinalizationWorkouts(workouts)
       setAllWorkouts(workouts)
       setPendingWorkouts(pending)
@@ -270,6 +273,8 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
               </div>
             </div>
           ) : null}
+
+          <WorkoutSummaryPanel workout={workout} workouts={allWorkouts} catalog={catalog} />
 
           <fieldset disabled={status === 'loading' || status === 'saving' || status === 'done' || status === 'saved'}>
             <legend className="mb-2 text-sm font-medium">Poziom energii po treningu</legend>
