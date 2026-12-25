@@ -315,23 +315,28 @@ export const WorkoutExerciseSchema = z
     sets: z.array(LoggedSetSchema),
     note_during_workout: z.string().max(4000).default(''),
     cardio: CardioMetricsSchema.optional(),
+    target_sets: z.number().int().positive().max(100).optional(),
+    target_reps: z.string().trim().min(1).max(30).optional(),
   })
   .strict()
 
-export const AiAnalysisFeedbackSchema = z.string().trim().min(1).max(4000).superRefine((text, context) => {
-  const wordCount = text.match(/\S+/g)?.length ?? 0
-  if (wordCount > 150) {
-    context.addIssue({
-      code: 'custom',
-      message: 'Analiza AI nie może przekraczać 150 słów.',
-    })
-  }
-})
+export const AI_FEEDBACK_MAX_LENGTH = 4000
+export const AiAnalysisFeedbackSchema = z.string().trim().min(1).max(AI_FEEDBACK_MAX_LENGTH)
+
+export const AiRecommendationSchema = z
+  .object({
+    exercise_id: EntityIdSchema,
+    next_weight_kg: z.number().min(0).max(2000).optional(),
+    next_reps: z.number().int().positive().max(1000).optional(),
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict()
 
 export const AiAnalysisSchema = z
   .object({
     generated_at: IsoDateTimeSchema,
     feedback_text: AiAnalysisFeedbackSchema,
+    recommendations: z.array(AiRecommendationSchema).max(100).optional(),
   })
   .strict()
 

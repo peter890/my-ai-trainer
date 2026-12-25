@@ -91,14 +91,26 @@ describe('WorkoutSchema', () => {
   })
 
   describe('AiAnalysisFeedbackSchema', () => {
-    it('accepts the 150-word response limit and rejects the next word', () => {
-      expect(AiAnalysisFeedbackSchema.safeParse(Array.from({ length: 150 }, () => 'słowo').join(' ')).success).toBe(
+    it('accepts long analyses up to the character limit', () => {
+      expect(AiAnalysisFeedbackSchema.safeParse(Array.from({ length: 300 }, () => 'słowo').join(' ')).success).toBe(
         true,
       )
-      expect(AiAnalysisFeedbackSchema.safeParse(Array.from({ length: 151 }, () => 'słowo').join(' ')).success).toBe(
-        false,
-      )
+      expect(AiAnalysisFeedbackSchema.safeParse('a'.repeat(4001)).success).toBe(false)
     })
+  })
+
+  it('keeps exercise targets and AI recommendations written by newer versions', () => {
+    const newer = {
+      ...workout,
+      exercises: [{ ...workout.exercises[0], target_sets: 3, target_reps: '8-10' }],
+      ai_analysis: {
+        generated_at: '2026-10-14T20:00:00.000Z',
+        feedback_text: 'OK',
+        recommendations: [{ exercise_id: 'bench_press', next_weight_kg: 82.5, next_reps: 8, reason: 'Zapas.' }],
+      },
+    }
+
+    expect(WorkoutSchema.parse(newer)).toMatchObject(newer)
   })
 
   it('requires end_time for a workout awaiting finalization', () => {

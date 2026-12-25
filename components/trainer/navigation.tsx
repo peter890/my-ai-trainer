@@ -111,8 +111,8 @@ export function Sidebar({
         )}
       </nav>
 
-      <div className="border-t border-sidebar-border p-3">
-        {collapsed ? (
+      {collapsed && (
+        <div className="border-t border-sidebar-border p-3">
           <button
             type="button"
             onClick={onToggle}
@@ -121,18 +121,8 @@ export function Sidebar({
           >
             <PanelLeftOpen className="size-4" />
           </button>
-        ) : (
-          <div className="flex items-center gap-3 rounded-xl px-2 py-1.5">
-            <div className="flex size-9 items-center justify-center rounded-full bg-secondary text-sm font-semibold">
-              KN
-            </div>
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-sm font-medium">Kamil Nowak</p>
-              <p className="truncate text-xs text-muted-foreground">Synchronizacja: OK</p>
-            </div>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </aside>
   )
 }

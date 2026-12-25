@@ -31,6 +31,33 @@ describe('workout history mapping', () => {
     ])
   })
 
+  it('marks a strength session with a cardio warmup as strength and excludes pauses', () => {
+    const [log] = createWorkoutLogs([
+      {
+        ...makeWorkout('mixed', new Date(2026, 9, 14, 8, 0).toISOString(), 'Nogi'),
+        paused_duration_ms: 10 * 60000,
+        exercises: [
+          {
+            exercise_id: 'treadmill',
+            exercise_name: 'Bieżnia',
+            sets: [],
+            note_during_workout: '',
+            cardio: { duration_minutes: 10, segments: [] },
+          },
+          {
+            exercise_id: 'squat',
+            exercise_name: 'Przysiad',
+            sets: [{ set_number: 1, weight_kg: 100, reps: 5 }],
+            note_during_workout: '',
+          },
+        ],
+      },
+    ])
+
+    expect(log?.type).toBe('legs')
+    expect(log?.duration).toBe(50)
+  })
+
   it('includes the year in the date key and omits workouts still in progress', () => {
     const startedAt = new Date(2026, 0, 2, 8, 0)
     const logs = createWorkoutLogs([

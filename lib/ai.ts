@@ -7,9 +7,10 @@ import {
   type AiProvider,
 } from './ai-provider'
 import { getAiApiKey, parseAiApiKey } from './local-secrets'
-import { AiAnalysisFeedbackSchema, GeneratedWorkoutPlanSchema } from './schemas'
+import { AI_FEEDBACK_MAX_LENGTH, AiAnalysisFeedbackSchema, GeneratedWorkoutPlanSchema } from './schemas'
 import type { ProfileDocument, Workout } from './schemas'
 import { getCardioSummary } from './cardio'
+import { getWorkoutDurationMinutes } from './workout-duration'
 import type { Exercise as ExerciseView } from './trainer-data'
 
 const GeminiAnalysisSchema = z.object({
@@ -139,17 +140,16 @@ export async function generateWorkoutAnalysis(
       primary_goal: profile?.profile.primary_goal,
       experience_level: profile?.profile.experience_level,
       excluded_exercise_ids: profile?.exercise_preferences.excluded_exercise_ids ?? [],
+      injuries_notes: profile?.profile.injuries_notes || undefined,
     },
     recent_workouts: recentWorkoutSummaries,
     current_workout: {
       plan_name: workout.plan_name,
-      duration_minutes: Math.max(
-        1,
-        Math.round((Date.parse(workout.end_time ?? new Date().toISOString()) - Date.parse(workout.start_time)) / 60000),
-      ),
+      duration_minutes: getWorkoutDurationMinutes(workout),
       readiness_energy_score: workout.readiness_energy_score ?? 3,
       exercises: workout.exercises.map((exercise) => ({
         exercise_name: exercise.exercise_name,
+        note_during_workout: exercise.note_during_workout || undefined,
         sets: exercise.sets.map((set) => ({
           set_number: set.set_number,
           weight_kg: set.weight_kg,
@@ -170,7 +170,7 @@ ${JSON.stringify(context, null, 2)}
 
 ZADANIE
 1. Oceń progresję i objętość treningową.
-2. Odnieś się do notatek dotyczących bólu, kontuzji lub zadyszki (dostosuj ciężary/ćwiczenia na przyszłość).
+2. Odnieś się do kontuzji z profilu oraz notatek (po treningu i przy ćwiczeniach) dotyczących bólu lub zadyszki (dostosuj ciężary/ćwiczenia na przyszłość).
 3. Podaj konkretne wskazówki do wdrożenia na następnym treningu.
 
 FORMAT ODPOWIEDZI
@@ -184,7 +184,7 @@ Zwróć odpowiedź jako ładnie sformatowany Markdown.`
   )
   if (!text) throw new Error('AI nie zwróciło treści analizy treningu.')
 
-  return GeminiAnalysisSchema.parse({ feedback_text: text })
+  return GeminiAnalysisSchema.parse({ feedback_text: text.slice(0, AI_FEEDBACK_MAX_LENGTH) })
 }
 
 export async function generateWorkoutPlan(

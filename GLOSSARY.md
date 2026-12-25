@@ -19,3 +19,11 @@ _Avoid_: Alarm, powiadomienie
 **Lead-in**:
 Wyprzedzenie, z jakim dźwięk Rest Signal zaczyna się przed końcem przerwy, tak by jego ostatni dźwięk kończył się dokładnie w chwili końca przerwy.
 _Avoid_: Opóźnienie, offset
+
+**Rekord**:
+Większy ciężar lub wyższy szacowany 1RM (wzór Epleya) w ćwiczeniu niż we wszystkich wcześniejszych treningach. Pierwsze wykonanie ćwiczenia nie jest Rekordem.
+_Avoid_: PR jako liczba wyliczana z objętości
+
+**Czas treningu**:
+Czas od rozpoczęcia do zakończenia treningu bez pauz.
+_Avoid_: Czas sesji z pauzami

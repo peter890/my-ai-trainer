@@ -22,6 +22,7 @@ import {
     getSessionElapsedMs,
     getSessionRestRemainingMs,
     prepareInterruptedWorkoutForFinalization,
+    toWorkoutExercises,
     type SessionClockState,
     type SessionExercise,
     type SetDraft,
@@ -280,18 +281,7 @@ export function LiveWorkout({ planId, mode, onMinimize, onAbort, onFinish }: Liv
         workout_mode: session.mode,
         plan_name: session.planName,
         plan_id: session.planId || undefined,
-        exercises: session.exercises.map((exercise) => ({
-          exercise_id: exercise.exercise_id,
-          exercise_name: exercise.name,
-          sets: exercise.completedSets.map((set, setIndex) => ({
-            set_number: setIndex + 1,
-            weight_kg: set.weight,
-            reps: set.reps,
-            rir: set.rir,
-          })),
-          note_during_workout: exercise.workoutNote,
-          cardio: exercise.completedCardio,
-        })),
+        exercises: toWorkoutExercises(session.exercises),
         paused_at: session.paused ? new Date(savedAt).toISOString() : undefined,
         paused_duration_ms: pausedMs,
       })
@@ -624,18 +614,7 @@ export function LiveWorkout({ planId, mode, onMinimize, onAbort, onFinish }: Liv
           plan_name: session.planName,
           plan_id: session.planId || undefined,
           paused_duration_ms: pausedMs,
-        exercises: session.exercises.map((item) => ({
-          exercise_id: item.exercise_id,
-          exercise_name: item.name,
-          sets: item.completedSets.map((set, setIndex) => ({
-            set_number: setIndex + 1,
-            weight_kg: set.weight,
-            reps: set.reps,
-            rir: set.rir,
-          })),
-          note_during_workout: item.workoutNote,
-          cardio: item.completedCardio,
-        })),
+        exercises: toWorkoutExercises(session.exercises),
       }
 
       await saveWorkout(completedWorkout)
