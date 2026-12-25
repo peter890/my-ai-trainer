@@ -17,6 +17,7 @@ import {
     subscribeToExerciseCatalog,
 } from '@/lib/repositories'
 import {
+    applyAiRecommendation,
     buildFreeSessionExercise,
     buildSessionExercises,
     getSessionElapsedMs,
@@ -768,6 +769,13 @@ export function LiveWorkout({ planId, mode, onMinimize, onAbort, onFinish }: Liv
             targetReps={exercise.targetReps}
             doneSets={completedCount(exercise)}
             hasAlternatives={exercise.alternatives.length > 0}
+            aiRecommendation={exercise.isCardio ? undefined : exercise.aiRecommendation}
+            onApplyAiRecommendation={() => {
+              const recommendation = exercise.aiRecommendation
+              if (!recommendation) return
+              setDraft((current) => applyAiRecommendation(current, recommendation))
+              setDraftError('')
+            }}
             onSwap={() => {
               const alternative = exercise.alternatives[0]
               if (!alternative || completedCount(exercise) > 0) return
@@ -778,6 +786,7 @@ export function LiveWorkout({ planId, mode, onMinimize, onAbort, onFinish }: Liv
                 restSeconds: exercise.restSeconds,
                 suggested: exercise.suggested,
                 lastTime: exercise.lastTime,
+                aiRecommendation: exercise.aiRecommendation,
                 isCardio: exercise.isCardio,
               }
               setSession((current) => {

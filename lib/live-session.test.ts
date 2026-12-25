@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyAiRecommendation,
   buildSessionExercises,
   buildFreeSessionExercise,
   getSessionElapsedMs,
@@ -331,5 +332,63 @@ describe('targets recorded with a workout', () => {
 
     const free = buildFreeSessionExercise(benchPress.id, [benchPress], [])
     expect(toWorkoutExercises([free])[0]).not.toHaveProperty('target_reps')
+  })
+})
+
+describe('AI recommendation in a live session', () => {
+  const squat = ExerciseSchema.parse({ ...benchPress, id: 'squat', name: 'Przysiad', category: 'legs' })
+  const recommendation = { exercise_id: 'bench-press', next_weight_kg: 62.5, next_reps: 8, reason: 'Zapas.' }
+
+  const past = (day: number, exerciseId: string, recommendations?: (typeof recommendation)[]) =>
+    WorkoutSchema.parse({
+      id: `w${day}`,
+      start_time: `2026-10-${day}T12:00:00.000Z`,
+      end_time: `2026-10-${day}T13:00:00.000Z`,
+      status: 'completed',
+      plan_name: 'Push A',
+      exercises: [
+        { exercise_id: exerciseId, exercise_name: exerciseId, sets: [{ set_number: 1, weight_kg: 60, reps: 8 }] },
+      ],
+      ai_analysis: recommendations
+        ? { generated_at: `2026-10-${day}T13:00:00.000Z`, feedback_text: 'OK', recommendations }
+        : undefined,
+    })
+
+  const fromPlan = (workouts: ReturnType<typeof past>[]) =>
+    buildSessionExercises(plan, [benchPress], workouts)[0]!
+
+  it('takes it from the last workout with the exercise, even if newer workouts skipped it', () => {
+    const workouts = [past(10, 'bench-press', [recommendation]), past(12, 'squat')]
+
+    expect(fromPlan(workouts).aiRecommendation).toEqual(recommendation)
+  })
+
+  it('does not reach back when the last workout with the exercise has none', () => {
+    const workouts = [past(10, 'bench-press', [recommendation]), past(12, 'bench-press')]
+
+    expect(fromPlan(workouts).aiRecommendation).toBeUndefined()
+  })
+
+  it('is available in a free workout and for swap alternatives', () => {
+    const workouts = [past(10, 'bench-press', [recommendation])]
+    const alternativeBench = ExerciseSchema.parse({ ...benchPress, id: 'incline', name: 'Skos' })
+
+    expect(buildFreeSessionExercise('bench-press', [benchPress, squat], workouts).aiRecommendation).toEqual(
+      recommendation,
+    )
+    const incline = buildFreeSessionExercise('incline', [alternativeBench, benchPress], workouts)
+    expect(incline.aiRecommendation).toBeUndefined()
+    expect(incline.alternatives[0]?.aiRecommendation).toEqual(recommendation)
+  })
+
+  it('fills only the recommended values in the set draft', () => {
+    const draft = { weight: '60', reps: '10', rir: 1 }
+
+    expect(applyAiRecommendation(draft, recommendation)).toEqual({ weight: '62.5', reps: '8', rir: 1 })
+    expect(applyAiRecommendation(draft, { exercise_id: 'bench-press', next_weight_kg: 61.125 })).toEqual({
+      weight: '61.13',
+      reps: '10',
+      rir: 1,
+    })
   })
 })

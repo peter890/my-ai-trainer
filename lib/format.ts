@@ -1,3 +1,4 @@
+import type { AiRecommendation } from './schemas'
 import type { WorkoutType } from './schemas'
 
 export const workoutTypeMeta: Record<WorkoutType, { label: string; dot: string }> = {
@@ -53,4 +54,12 @@ export function formatCurrentDate(date = new Date()): string {
     month: 'long',
     year: 'numeric',
   }).format(date)
+}
+
+/** „62,5 kg × 8 powt.”; pusty napis, gdy Zalecenie AI nie ma liczb. */
+export function formatAiTarget({ next_weight_kg, next_reps }: AiRecommendation): string {
+  return [
+    next_weight_kg === undefined ? undefined : `${numberFormat.format(next_weight_kg)} kg`,
+    next_reps === undefined ? undefined : `${next_reps} powt.`,
+  ].filter(Boolean).join(' × ')
 }
