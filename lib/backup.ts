@@ -80,7 +80,7 @@ function newerRecord<T extends { updated_at?: string }>(
     : local
 }
 
-function mergeRecordsById<T extends { id: string; updated_at?: string }>(
+export function mergeRecordsById<T extends { id: string; updated_at?: string }>(
   localRecords: T[],
   importedRecords: T[],
   importedAt: string,

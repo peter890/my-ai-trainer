@@ -35,7 +35,11 @@ export type DriveReplicaSyncResult = {
   status: 'synced' | 'conflict' | 'skipped'
   message: string
   entity?: 'profile' | 'workouts'
+  /** Set on conflicts when this device has no workouts, so restoring everything from Drive is safe. */
+  canRestore?: boolean
 }
+
+const NO_DRIVE_HISTORY_MESSAGE = 'Na Google Drive nie ma historii treningów.'
 
 export const DRIVE_SYNC_RESULT_EVENT = 'ai-trainer:drive-sync-result'
 export const GOOGLE_DRIVE_FILE_NAMES = {
@@ -625,6 +629,12 @@ async function readRemoteReplica<T>(
   return { data: schema.parse(value), updatedAt: file.modifiedTime, file }
 }
 
+function hasRecordsMissingLocally(local: unknown, remote: unknown): boolean {
+  const records = z.array(z.object({ id: z.string() }).passthrough())
+  const localIds = new Set(records.parse(local).map((record) => record.id))
+  return records.parse(remote).some((record) => !localIds.has(record.id))
+}
+
 function areReplicaValuesEqual(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right)
 }
@@ -674,7 +684,11 @@ async function syncReplicaEntity<T>(
       : { status: 'synced', message: '' }
   }
 
+  const isHistory = entity === 'workouts'
+  const isEmptyHistory = isHistory && Array.isArray(local) && local.length === 0
+
   if (!remote) {
+    if (isEmptyHistory) return { status: 'synced', message: NO_DRIVE_HISTORY_MESSAGE }
     await writeGoogleDriveJsonFile(fileName, {
       version: '1.0',
       updated_at: pendingEntry?.timestamp ?? new Date().toISOString(),
@@ -700,6 +714,17 @@ async function syncReplicaEntity<T>(
       status: 'conflict',
       entity,
       message: `Konflikt ${entity}: wersja Google Drive jest nowsza lub nie ma wiarygodnego czasu. Lokalna kolejka została zachowana.`,
+    }
+  }
+
+  // Workouts missing here are a deliberate deletion only if this device has seen the current Drive file.
+  const hasSeenRemote =
+    metadata?.file_id === remote.file.id && metadata.modified_time === remote.file.modifiedTime
+  if (isHistory && (isEmptyHistory || (!hasSeenRemote && hasRecordsMissingLocally(local, remote.data)))) {
+    return {
+      status: 'conflict',
+      entity,
+      message: 'Google Drive zawiera treningi, których nie ma na tym urządzeniu. Zaimportuj je przed synchronizacją.',
     }
   }
 
@@ -734,7 +759,8 @@ export async function syncDriveReplica(localProfile: unknown, localWorkouts: unk
     files,
     queue,
   )
-  if (profileResult.status === 'conflict') return profileResult
+  const canRestore = Array.isArray(localWorkouts) && localWorkouts.length === 0
+  if (profileResult.status === 'conflict') return { ...profileResult, canRestore }
 
   const workoutsResult = await syncReplicaEntity(
     'workouts',
@@ -745,7 +771,7 @@ export async function syncDriveReplica(localProfile: unknown, localWorkouts: unk
     files,
     queue,
   )
-  if (workoutsResult.status === 'conflict') return workoutsResult
+  if (workoutsResult.status === 'conflict') return { ...workoutsResult, canRestore }
 
   acknowledgeSyncedQueueEntries(queue)
   const shouldRefreshMetadata =
@@ -772,6 +798,8 @@ export async function syncDriveReplica(localProfile: unknown, localWorkouts: unk
 
   return {
     status: 'synced',
-    message: 'Dane zostały zsynchronizowane z Google Drive AppData.',
+    message: ['Dane zostały zsynchronizowane z Google Drive AppData.', workoutsResult.message]
+      .filter(Boolean)
+      .join(' '),
   }
 }
