@@ -31,3 +31,7 @@ _Avoid_: Czas sesji z pauzami
 **Podpowiedź progresji**:
 Sugestia większego ciężaru, gdy wszystkie zaplanowane serie ćwiczenia osiągnęły górę zakresu powtórzeń przy RIR co najmniej 1.
 _Avoid_: Rekomendacja AI
+
+**Zalecenie AI**:
+Propozycja ciężaru, liczby powtórzeń lub wskazówka dla ćwiczenia na następny trening, pochodząca z analizy AI i sprawdzona przez aplikację. Niczego nie zmienia sama i może różnić się od Podpowiedzi progresji.
+_Avoid_: Podpowiedź progresji, rekomendacja

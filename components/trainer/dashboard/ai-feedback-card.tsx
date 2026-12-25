@@ -1,16 +1,19 @@
 import { Bot, Check } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import ReactMarkdown from 'react-markdown'
+import type { Workout } from '@/lib/schemas'
+import { AiRecommendationsList } from '../ai-recommendations-list'
 
 type Props = {
   status: 'idle' | 'loading' | 'saving' | 'done' | 'saved' | 'error'
   analysisText?: string
+  workout?: Workout
   errorText?: string
   onArchive: () => void
   onRetry?: () => void
 }
 
-export function AiFeedbackCard({ status, analysisText, errorText, onArchive, onRetry }: Props) {
+export function AiFeedbackCard({ status, analysisText, workout, errorText, onArchive, onRetry }: Props) {
   return (
     <Card className="min-h-80">
       <CardContent className="flex h-full flex-col gap-4">
@@ -70,6 +73,7 @@ export function AiFeedbackCard({ status, analysisText, errorText, onArchive, onR
             <div className="text-sm leading-relaxed text-foreground/90">
               <ReactMarkdown>{analysisText || 'Analiza została wygenerowana.'}</ReactMarkdown>
             </div>
+            {workout ? <AiRecommendationsList workout={workout} /> : null}
             <button
               type="button"
               onClick={onArchive}

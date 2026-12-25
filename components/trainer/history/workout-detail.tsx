@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { formatHistoryDate, numberFormat, workoutTypeMeta } from '@/lib/format'
 import { formatPace } from '@/lib/cardio'
+import { AiRecommendationsList } from '../ai-recommendations-list'
 import { WorkoutSummaryPanel } from '../workout-summary-panel'
 import type { WorkoutLog } from '@/lib/trainer-data'
 import { CardioMetricsForm } from '@/components/trainer/live/cardio-metrics-form'
@@ -169,6 +170,7 @@ export function WorkoutDetail({ date, log, workout, workouts, catalog, onSave, o
             <ReactMarkdown>{log.aiFeedback.join('\n')}</ReactMarkdown>
           </div>
         </div>
+        {workout ? <AiRecommendationsList workout={workout} /> : null}
           </>
         )}
       </CardContent>

@@ -107,6 +107,27 @@ describe('trainer backup', () => {
     ).toThrow('nie mogą się powtarzać')
   })
 
+  it('keeps AI recommendations through a JSON round trip', () => {
+    const workout = {
+      id: 'w1',
+      start_time: importTimestamp,
+      end_time: importTimestamp,
+      status: 'completed' as const,
+      plan_name: 'Góra A',
+      paused_duration_ms: 0,
+      exercises: [],
+      ai_analysis: {
+        generated_at: importTimestamp,
+        feedback_text: 'OK',
+        recommendations: [{ exercise_id: 'bench', next_weight_kg: 62.5, next_reps: 8, reason: 'Zapas.' }],
+      },
+    }
+
+    const exported = createBackup({ exercises: [], plans: [], workouts: [workout] })
+
+    expect(parseTrainerBackupJson(JSON.stringify(exported)).data.workouts).toEqual([workout])
+  })
+
   it('accepts a standalone exercise catalog as a partial backup', () => {
     const backup = parseTrainerBackupJson(
       JSON.stringify([createExercise('catalog-exercise', importTimestamp)]),

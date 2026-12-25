@@ -458,6 +458,7 @@ export type PlanExercise = z.infer<typeof PlanExerciseSchema>
 export type WorkoutPlan = z.infer<typeof WorkoutPlanSchema>
 export type WorkoutPlanInput = z.input<typeof WorkoutPlanSchema>
 export type WorkoutExercise = z.infer<typeof WorkoutExerciseSchema>
+export type AiRecommendation = z.infer<typeof AiRecommendationSchema>
 export type AiAnalysis = z.infer<typeof AiAnalysisSchema>
 export type Workout = z.infer<typeof WorkoutSchema>
 export type WorkoutInput = z.input<typeof WorkoutSchema>

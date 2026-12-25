@@ -22,7 +22,7 @@ import { countPersonalRecords } from '@/lib/personal-records'
 import { getWorkoutDurationMinutes } from '@/lib/workout-duration'
 import { getAiApiKey, getAiProvider } from '@/lib/local-secrets'
 import { getExercises, getProfile, getWorkouts, saveWorkout } from '@/lib/repositories'
-import type { Exercise, Workout, WorkoutInput } from '@/lib/schemas'
+import type { Exercise, Workout } from '@/lib/schemas'
 import { createWorkoutSurveyUpdate, getPendingFinalizationWorkouts } from '@/lib/post-workout'
 import { cn } from '@/lib/utils'
 import { WorkoutSummaryPanel } from '../workout-summary-panel'
@@ -73,6 +73,7 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
   const [consentToAi, setConsentToAi] = useState(false)
   const [status, setStatus] = useState<Status>('idle')
   const [analysisText, setAnalysisText] = useState('')
+  const [analyzedWorkout, setAnalyzedWorkout] = useState<Workout>()
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
   const [answerSaveError, setAnswerSaveError] = useState('')
@@ -157,18 +158,19 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
         provider,
         apiKey,
       )
-      const finalizedWorkout: WorkoutInput = {
+      const finalizedWorkout: Workout = {
         ...surveyWorkout,
         status: 'completed',
         end_time: workout.end_time ?? new Date().toISOString(),
         ai_analysis: {
           generated_at: new Date().toISOString(),
-          feedback_text: analysis.feedback_text,
+          ...analysis,
         },
       }
 
       await saveWorkout(finalizedWorkout)
       setAnalysisText(analysis.feedback_text)
+      setAnalyzedWorkout(finalizedWorkout)
       setStatus('done')
     } catch (cause) {
       setStatus('error')
@@ -211,6 +213,7 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
     setConsentToAi(false)
     setStatus('idle')
     setAnalysisText('')
+    setAnalyzedWorkout(undefined)
     setError('')
     setAnswerSaveError('')
   }
@@ -394,6 +397,7 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
       <AiFeedbackCard
         status={status}
         analysisText={analysisText}
+        workout={analyzedWorkout}
         errorText={error}
         onArchive={archiveCurrentWorkout}
         onRetry={() => void finalize()}
