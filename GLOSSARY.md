@@ -27,3 +27,7 @@ _Avoid_: PR jako liczba wyliczana z objętości
 **Czas treningu**:
 Czas od rozpoczęcia do zakończenia treningu bez pauz.
 _Avoid_: Czas sesji z pauzami
+
+**Podpowiedź progresji**:
+Sugestia większego ciężaru, gdy wszystkie zaplanowane serie ćwiczenia osiągnęły górę zakresu powtórzeń przy RIR co najmniej 1.
+_Avoid_: Rekomendacja AI

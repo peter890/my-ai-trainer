@@ -250,10 +250,11 @@ export async function importTrainerBackup(
 export async function deleteLocalTrainerData(databaseOverride?: IDBPDatabase<TrainerDatabase>): Promise<void> {
   const database = databaseOverride ?? (await getDatabase())
   const transaction = database.transaction(
-    ['profile', 'exercises', 'exercise_preferences', 'plans', 'workouts'],
+    ['profile', 'exercises', 'exercise_catalog_meta', 'exercise_preferences', 'plans', 'workouts'],
     'readwrite',
   )
   await Promise.all([
+    transaction.objectStore('exercise_catalog_meta').clear(),
     transaction.objectStore('profile').clear(),
     transaction.objectStore('exercises').clear(),
     transaction.objectStore('exercise_preferences').clear(),

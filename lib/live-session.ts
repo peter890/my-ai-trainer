@@ -30,7 +30,7 @@ export type SessionExercise = {
   completedSets: LoggedSet[]
   completedCardio?: CardioMetrics
   isCardio: boolean
-  /** Cel zapisany w treningu przez nowszą wersję aplikacji, zachowywany przy zapisie. */
+  /** Cel serii i powtórzeń zapisywany razem z treningiem. */
   storedTarget?: Pick<Workout['exercises'][number], 'target_sets' | 'target_reps'>
 }
 
@@ -257,10 +257,13 @@ export function buildSessionExercises(
       suggested: { weight: performance.suggested.weight, reps: suggestedReps },
       completedSets: performance.currentSets,
       completedCardio: currentExercise?.cardio,
-      storedTarget: currentExercise && {
-        target_sets: currentExercise.target_sets,
-        target_reps: currentExercise.target_reps,
-      },
+      // Cel zapisany przy rozpoczęciu sesji wygrywa z później zmienionym planem.
+      storedTarget: exercise.category === 'cardio' || exercise.rest_type === 'cardio'
+        ? undefined
+        : {
+            target_sets: currentExercise?.target_sets ?? planExercise.target_sets,
+            target_reps: currentExercise?.target_reps ?? planExercise.target_reps,
+          },
       isCardio: exercise.category === 'cardio' || exercise.rest_type === 'cardio',
     }
   })
@@ -294,5 +297,7 @@ export function buildFreeSessionExercise(
     updated_at: timestamp,
   }
 
-  return buildSessionExercises(freePlan, exercises, workouts, restTimerDefaults, preferences)[0]!
+  const sessionExercise = buildSessionExercises(freePlan, exercises, workouts, restTimerDefaults, preferences)[0]!
+  // Trening swobodny nie ma celu.
+  return { ...sessionExercise, storedTarget: undefined }
 }

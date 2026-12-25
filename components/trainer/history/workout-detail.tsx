@@ -7,9 +7,10 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { formatHistoryDate, numberFormat, workoutTypeMeta } from '@/lib/format'
 import { formatPace } from '@/lib/cardio'
+import { WorkoutSummaryPanel } from '../workout-summary-panel'
 import type { WorkoutLog } from '@/lib/trainer-data'
 import { CardioMetricsForm } from '@/components/trainer/live/cardio-metrics-form'
-import { WorkoutSchema, type Workout } from '@/lib/schemas'
+import { WorkoutSchema, type Exercise, type Workout } from '@/lib/schemas'
 import { cn } from '@/lib/utils'
 import ReactMarkdown from 'react-markdown'
 
@@ -17,11 +18,13 @@ type Props = {
   date: string
   log?: WorkoutLog
   workout?: Workout
+  workouts: Workout[]
+  catalog: Exercise[]
   onSave?: (workout: Workout) => Promise<void>
   onDelete?: (workout: Workout) => Promise<void>
 }
 
-export function WorkoutDetail({ date, log, workout, onSave, onDelete }: Props) {
+export function WorkoutDetail({ date, log, workout, workouts, catalog, onSave, onDelete }: Props) {
   const dateLabel = formatHistoryDate(date)
   const [isEditing, setIsEditing] = useState(false)
   const [draft, setDraft] = useState<Workout | undefined>(workout)
@@ -148,38 +151,7 @@ export function WorkoutDetail({ date, log, workout, onSave, onDelete }: Props) {
           </div>
         ) : null}
 
-        <div>
-          <h3 className="mb-2 text-sm font-semibold">Ćwiczenia</h3>
-          <div className="overflow-hidden rounded-xl border border-border">
-            <table className="w-full text-sm">
-              <thead className="bg-secondary/50 text-left text-xs text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">
-                    Ćwiczenie
-                  </th>
-                  <th scope="col" className="px-3 py-2 font-medium">
-                    Serie
-                  </th>
-                  <th scope="col" className="hidden px-3 py-2 font-medium sm:table-cell">
-                    Najlepsza
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {log.exercises.map((e) => (
-                  <tr key={e.name} className="border-t border-border">
-                    <td className="px-3 py-2.5">
-                      {e.name}
-                      <span className="block text-xs text-muted-foreground sm:hidden">{e.best}</span>
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-xs tabular-nums text-muted-foreground">{e.sets}</td>
-                    <td className="hidden px-3 py-2.5 font-mono text-xs tabular-nums sm:table-cell">{e.best}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        {workout ? <WorkoutSummaryPanel workout={workout} workouts={workouts} catalog={catalog} /> : null}
 
         {log.notes && (
           <div className="flex gap-3 rounded-xl bg-secondary/50 p-3 text-sm">

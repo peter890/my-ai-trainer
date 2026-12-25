@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { deleteWorkout, getProfile, getWorkouts, saveWorkout } from '@/lib/repositories'
+import { deleteWorkout, getExercises, getProfile, getWorkouts, saveWorkout } from '@/lib/repositories'
 import { createWorkoutProgressSeries } from '@/lib/workout-progress'
 import { groupWorkoutLogsByDate, createWorkoutLogs } from '@/lib/workout-history'
 import type { WorkoutLog } from '@/lib/trainer-data'
-import type { Workout } from '@/lib/schemas'
+import type { Exercise, Workout } from '@/lib/schemas'
 import { CalendarCard } from './calendar-card'
 import { StrengthProgressionChart } from './strength-progression-chart'
 import { WeightVolumeChart } from './weight-volume-chart'
@@ -22,6 +22,7 @@ export function HistoryView() {
   const [selectedWorkoutId, setSelectedWorkoutId] = useState('')
   const [logState, setLogState] = useState<WorkoutLog[]>([])
   const [workoutState, setWorkoutState] = useState<Workout[]>([])
+  const [catalog, setCatalog] = useState<Exercise[]>([])
   const [weightVolumePoints, setWeightVolumePoints] = useState(
     [] as ReturnType<typeof createWorkoutProgressSeries>['weight_volume_points'],
   )
@@ -36,7 +37,8 @@ export function HistoryView() {
     setError('')
 
     try {
-      const [profile, workouts] = await Promise.all([getProfile(), getWorkouts()])
+      const [profile, workouts, exercises] = await Promise.all([getProfile(), getWorkouts(), getExercises()])
+      setCatalog(exercises)
       const progressSeries = createWorkoutProgressSeries(profile?.profile.weight_history ?? [], workouts)
       const nextLogs = createWorkoutLogs(workouts)
 
@@ -160,6 +162,8 @@ export function HistoryView() {
             date={effectiveSelectedDate}
             log={selectedLog}
             workout={selectedWorkout}
+            workouts={workoutState}
+            catalog={catalog}
             onSave={updateWorkout}
             onDelete={removeWorkout}
           />

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { initializeExerciseCatalog } from '@/lib/exercise-catalog'
 import { getProfile, getWorkouts } from '@/lib/repositories'
 import type { WorkoutMode } from '@/lib/schemas'
 import type { TabId } from '@/lib/trainer-data'
@@ -22,6 +23,28 @@ export function AppShell() {
   const [selectedPlanId, setSelectedPlanId] = useState('')
   const [workoutMode, setWorkoutMode] = useState<WorkoutMode>('planned')
   const [profileRequired, setProfileRequired] = useState(false)
+  const [catalogReady, setCatalogReady] = useState(false)
+  const [catalogUpdated, setCatalogUpdated] = useState(false)
+
+  useEffect(() => {
+    let active = true
+
+    // Views only read the exercise store, so it has to be filled before they mount.
+    void initializeExerciseCatalog()
+      .then((result) => {
+        if (active && result.catalogUpdated) setCatalogUpdated(true)
+      })
+      .catch(() => {
+        // The app stays usable with stored data; the exercises view retries and shows the error.
+      })
+      .finally(() => {
+        if (active) setCatalogReady(true)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -126,7 +149,13 @@ export function AppShell() {
         )}
 
         <main className={cn('flex-1', !liveVisible && 'pb-28 md:pb-10')}>
-          {liveActive && (
+          {!catalogReady && (
+            <p role="status" className="py-12 text-center text-sm text-muted-foreground">
+              Wczytywanie danych…
+            </p>
+          )}
+
+          {catalogReady && liveActive && (
             <div className={cn(!liveVisible && 'hidden')}>
               <LiveWorkout
                 planId={selectedPlanId}
@@ -138,7 +167,7 @@ export function AppShell() {
             </div>
           )}
 
-          {!liveVisible && (
+          {catalogReady && !liveVisible && (
             <div className="mx-auto w-full max-w-7xl px-4 py-5 md:px-8 md:py-8">
               {tab === 'dashboard' && (
                 <DashboardView
@@ -151,7 +180,7 @@ export function AppShell() {
                 />
               )}
               {tab === 'history' && <HistoryView />}
-              {tab === 'exercises' && <ExercisesView />}
+              {tab === 'exercises' && <ExercisesView initialCatalogUpdated={catalogUpdated} />}
               {tab === 'profile' && <ProfileView required={profileRequired} />}
             </div>
           )}
