@@ -1,3 +1,4 @@
+import type { Exercise as CatalogExercise, Workout } from './schemas'
 import { describe, expect, it, vi } from 'vitest'
 import { GEMINI_MODEL, OPENROUTER_MODEL } from './config'
 import {
@@ -128,12 +129,15 @@ describe('generateWorkoutAnalysis', () => {
         ...workout,
         id: `previous-${index}`,
         plan_name,
+        status: 'completed' as const,
+        start_time: `2026-10-${13 - index}T18:00:00.000Z`,
+        end_time: `2026-10-${13 - index}T19:00:00.000Z`,
         post_workout_user_notes: undefined,
       }),
     )
 
     await expect(
-      generateWorkoutAnalysis(workout, undefined, previousWorkouts, 'gemini', 'api-key', fetcher),
+      generateWorkoutAnalysis(workout, undefined, previousWorkouts, [], 'gemini', 'api-key', fetcher),
     ).resolves.toMatchObject({
       feedback_text: 'Objętość jest dobra. Zmniejsz ciężar o 2,5 kg przy wyciskaniu.',
     })
@@ -188,6 +192,7 @@ describe('generateWorkoutAnalysis', () => {
         },
       },
       [],
+      [],
       'gemini',
       'api-key',
       fetcher,
@@ -196,6 +201,95 @@ describe('generateWorkoutAnalysis', () => {
     const body = String(fetcher.mock.calls[0]?.[1]?.body)
     expect(body).toContain('Ból prawego barku.')
     expect(body).toContain('duration_minutes\\": 45')
+  })
+
+  describe('exercise history context', () => {
+    const session = (day: number, exerciseId: string, weightKg: number, reps = 8) => ({
+      id: `workout-${day}`,
+      start_time: `2026-10-${String(day).padStart(2, '0')}T18:00:00.000Z`,
+      end_time: `2026-10-${String(day).padStart(2, '0')}T19:00:00.000Z`,
+      status: 'completed' as const,
+      plan_name: 'Push A',
+      paused_duration_ms: 0,
+      exercises: [
+        {
+          exercise_id: exerciseId,
+          exercise_name: exerciseId,
+          target_sets: 1,
+          target_reps: '6-8',
+          sets: [{ set_number: 1, weight_kg: weightKg, reps, rir: 2 }],
+          note_during_workout: '',
+        },
+      ],
+    })
+
+    async function readContext(current: Workout, history: Workout[], catalog: CatalogExercise[] = []) {
+      const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }), { status: 200 }),
+      )
+      await generateWorkoutAnalysis(current, undefined, history, catalog, 'gemini', 'api-key', fetcher)
+      const prompt: string = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).contents[0].parts[0].text
+      return JSON.parse(prompt.split('KONTEKST JSON\n')[1]!.split('\n\nZNACZENIE PÓL')[0]!)
+    }
+
+    it('sends the last 3 sessions of each exercise, even beyond the 3 recent workouts', async () => {
+      const history = [
+        session(1, 'bench', 60),
+        session(2, 'bench', 62.5),
+        session(3, 'bench', 65),
+        session(4, 'bench', 67.5),
+        session(5, 'squat', 100),
+        session(6, 'squat', 100),
+        session(7, 'squat', 100),
+        session(20, 'bench', 90),
+      ]
+
+      const context = await readContext(session(10, 'bench', 70), history)
+
+      const exercise = context.current_workout.exercises[0]
+      expect(exercise.previous_sessions).toEqual(
+        [
+          ['2026-10-04', 67.5],
+          ['2026-10-03', 65],
+          ['2026-10-02', 62.5],
+        ].map(([date, weight_kg]) => ({ date, sets: [{ set_number: 1, weight_kg, reps: 8, rir: 2 }] })),
+      )
+      expect(exercise).toMatchObject({
+        target_sets: 1,
+        target_reps: '6-8',
+        is_record: true,
+        progression_hint_next_weight_kg: 72.5,
+      })
+    })
+
+    it('marks a first-time exercise as no record with an empty history', async () => {
+      const context = await readContext(session(10, 'bench', 70, 7), [session(5, 'squat', 100)])
+
+      const exercise = context.current_workout.exercises[0]
+      expect(exercise.previous_sessions).toEqual([])
+      expect(exercise.is_record).toBe(false)
+      expect(exercise).not.toHaveProperty('progression_hint_next_weight_kg')
+    })
+
+    it('sends this week set counts per muscle group', async () => {
+      const catalog: CatalogExercise[] = [
+        {
+          id: 'bench',
+          name: 'bench',
+          category: 'chest',
+          equipment: 'barbell',
+          rest_type: 'heavy_compound',
+          technique_note: '',
+          active: true,
+          custom: false,
+        },
+      ]
+
+      // 12.10.2026 to poniedziałek.
+      const context = await readContext(session(14, 'bench', 70), [session(12, 'bench', 70), session(8, 'bench', 70)], catalog)
+
+      expect(context.weekly_muscle_sets).toEqual([{ muscle: 'chest', sets: 2 }])
+    })
   })
 
   it('explains rate limits without losing the workout survey', async () => {
@@ -212,7 +306,7 @@ describe('generateWorkoutAnalysis', () => {
       post_workout_user_notes: 'Dobra sesja.',
     }
 
-    await expect(generateWorkoutAnalysis(workout, undefined, [], 'gemini', 'api-key', fetcher)).rejects.toThrow(
+    await expect(generateWorkoutAnalysis(workout, undefined, [], [], 'gemini', 'api-key', fetcher)).rejects.toThrow(
       'Przekroczono limit żądań Gemini.',
     )
   })
@@ -237,7 +331,7 @@ describe('generateWorkoutAnalysis', () => {
       readiness_energy_score: 4,
     }
 
-    const analysis = await generateWorkoutAnalysis(workout, undefined, [], 'gemini', 'api-key', fetcher)
+    const analysis = await generateWorkoutAnalysis(workout, undefined, [], [], 'gemini', 'api-key', fetcher)
 
     expect(analysis.feedback_text.length).toBeLessThanOrEqual(4000)
   })

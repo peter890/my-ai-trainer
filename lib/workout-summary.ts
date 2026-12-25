@@ -12,6 +12,10 @@ export type ExerciseSummary = {
   /** 0 dla ćwiczeń bez dodatkowego ciężaru. */
   oneRepMaxKg: number
   isRecord: boolean
+  targetSets?: number
+  targetReps?: string
+  /** Ostatnie sesje z tym ćwiczeniem, od najnowszej. */
+  history: { date: string; sets: LoggedSet[] }[]
   previous?: {
     date: string
     sets: LoggedSet[]
@@ -37,6 +41,7 @@ export type WorkoutSummary = {
 
 const weightStepKg: Partial<Record<Equipment, number>> = { dumbbell: 2, machine: 5, cable: 5 }
 const DEFAULT_WEIGHT_STEP_KG = 2.5
+const HISTORY_SESSION_LIMIT = 3
 
 export function getWeightStepKg(equipment: Equipment | undefined): number {
   return (equipment && weightStepKg[equipment]) || DEFAULT_WEIGHT_STEP_KG
@@ -127,17 +132,23 @@ export function createWorkoutSummary(
   const recordIds = getPersonalRecordExerciseIds(workout, workouts)
 
   const exercises = [...getSetsByExercise(workout)].map(([exerciseId, entry]): ExerciseSummary => {
-    const last = earlierSets.find((item) => item.exercises.has(exerciseId))
-    const lastSets = last?.exercises.get(exerciseId)?.sets
+    const history = earlierSets
+      .flatMap((item) => {
+        const sets = item.exercises.get(exerciseId)?.sets
+        return sets ? [{ date: item.date, sets }] : []
+      })
+      .slice(0, HISTORY_SESSION_LIMIT)
+    const last = history[0]
     return {
       exerciseId,
       name: entry.name,
       sets: entry.sets,
       oneRepMaxKg: round(getOneRepMax(entry.sets)),
       isRecord: recordIds.has(exerciseId),
-      previous: last && lastSets
-        ? { date: last.date, sets: lastSets, ...compareSets(entry.sets, lastSets) }
-        : undefined,
+      targetSets: entry.targetSets,
+      targetReps: entry.targetReps,
+      history,
+      previous: last ? { ...last, ...compareSets(entry.sets, last.sets) } : undefined,
       nextWeightKg: getNextWeightKg(entry, catalogById.get(exerciseId)?.equipment),
     }
   })
