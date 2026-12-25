@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createExerciseRecord,
   filterExercisesByEquipment,
@@ -10,6 +10,7 @@ import {
 } from './exercise-catalog'
 import { openDatabase } from './database'
 import { saveExercisePreferences } from './repositories'
+import { createTrainerBackup, deleteLocalTrainerData, importTrainerBackup } from './backup'
 import { builtInExercises } from './built-in-exercises'
 
 let databaseName = 0
@@ -28,7 +29,18 @@ const testManifest = {
   ),
 }
 
+beforeEach(() => {
+  // Deleting local data also clears keys kept in localStorage.
+  const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+  vi.stubGlobal('window', {
+    localStorage: storage,
+    sessionStorage: storage,
+    dispatchEvent: () => true,
+  })
+})
+
 afterEach(() => {
+  vi.unstubAllGlobals()
   for (const database of databases.splice(0)) {
     database.close()
   }
@@ -114,6 +126,64 @@ describe('exercise catalog', () => {
     expect(await database.get('exercises', 'bench-press')).toMatchObject({
       active: false,
       archived: true,
+    })
+  })
+
+  it('seeds the catalog again after local data is deleted', async () => {
+    const database = await openDatabase(`exercise-catalog-test-${databaseName++}`)
+    databases.push(database)
+    await initializeExerciseCatalog(database, testManifest)
+
+    await deleteLocalTrainerData(database)
+    const result = await initializeExerciseCatalog(database, testManifest)
+
+    expect(result.catalogUpdated).toBe(true)
+    expect(result.exercises).toHaveLength(builtInExercises.length)
+  })
+
+  it('restores missing entries when the stored hash still matches, keeping the others', async () => {
+    const database = await openDatabase(`exercise-catalog-test-${databaseName++}`)
+    databases.push(database)
+    await initializeExerciseCatalog(database, testManifest)
+
+    // State left behind by earlier versions: hash kept, exercise store cleared.
+    await database.clear('exercises')
+    expect((await initializeExerciseCatalog(database, testManifest)).exercises).toHaveLength(
+      builtInExercises.length,
+    )
+
+    await database.put('exercises', {
+      ...(await database.get('exercises', 'cable-fly'))!,
+      technique_note: 'Moja notatka.',
+    })
+    await database.delete('exercises', 'bench-press')
+    const result = await initializeExerciseCatalog(database, testManifest)
+
+    expect(result.exercises).toHaveLength(builtInExercises.length)
+    expect(await database.get('exercises', 'cable-fly')).toMatchObject({
+      technique_note: 'Moja notatka.',
+    })
+  })
+
+  it('lets a backup override entries seeded after the data was deleted', async () => {
+    const database = await openDatabase(`exercise-catalog-test-${databaseName++}`)
+    databases.push(database)
+    await initializeExerciseCatalog(database, testManifest)
+    await database.put('exercises', {
+      ...(await database.get('exercises', 'bench-press'))!,
+      active: false,
+      technique_note: 'Moja notatka.',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    })
+    const backup = await createTrainerBackup(database)
+
+    await deleteLocalTrainerData(database)
+    await initializeExerciseCatalog(database, testManifest)
+    await importTrainerBackup(backup, database)
+
+    expect(await database.get('exercises', 'bench-press')).toMatchObject({
+      active: false,
+      technique_note: 'Moja notatka.',
     })
   })
 

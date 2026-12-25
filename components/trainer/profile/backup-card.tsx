@@ -10,6 +10,7 @@ import {
   importTrainerBackup,
   parseTrainerBackupJson,
 } from '@/lib/backup'
+import { initializeExerciseCatalog } from '@/lib/exercise-catalog'
 import { cn } from '@/lib/utils'
 
 export function BackupCard() {
@@ -81,6 +82,8 @@ export function BackupCard() {
 
     try {
       await deleteLocalTrainerData()
+      // Best effort: the next app start seeds the catalog again if this fails.
+      await initializeExerciseCatalog().catch(() => undefined)
       setMessage('Lokalne dane zostały usunięte. Kopia w Google Drive pozostała bez zmian.')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Nie udało się usunąć wszystkich danych lokalnych.')

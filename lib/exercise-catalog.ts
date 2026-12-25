@@ -27,6 +27,8 @@ export type ExerciseDraft = {
 export type EquipmentLabel = 'Sztanga' | 'Hantle' | 'Wyciąg' | 'Maszyna' | 'Kalistenika' | 'Kardio' | 'Bieżnia'
 
 const CATALOG_META_KEY = 'current' as const
+// Freshly seeded entries hold no user data, so any backup record must win over them when merging.
+const SEEDED_AT = new Date(0).toISOString()
 
 function canonicalizeCatalog(exercises: ExerciseCatalogEntry[]): string {
   return JSON.stringify(
@@ -206,7 +208,14 @@ export async function synchronizeBuiltInExercises(
     metaStore.get(CATALOG_META_KEY),
   ])
 
-  if (storedMeta?.hash === manifest.hash) {
+  const storedIds = new Set(storedExercises.map((exercise) => exercise.id))
+  const hashUnchanged = storedMeta?.hash === manifest.hash
+  // A matching hash alone is not enough: the exercise store may have been cleared since.
+  const entriesToWrite = hashUnchanged
+    ? manifest.exercises.filter((exercise) => !storedIds.has(exercise.id))
+    : manifest.exercises
+
+  if (hashUnchanged && entriesToWrite.length === 0) {
     await transaction.done
     return false
   }
@@ -218,7 +227,7 @@ export async function synchronizeBuiltInExercises(
   const updatedAt = new Date().toISOString()
 
   await Promise.all([
-    ...manifest.exercises.map((entry) => {
+    ...entriesToWrite.map((entry) => {
       const stored = storedById.get(entry.id)
       return exerciseStore.put(
         ExerciseSchema.parse({
@@ -227,13 +236,13 @@ export async function synchronizeBuiltInExercises(
           archived: false,
           technique_note: stored?.technique_note ?? entry.technique_note,
           custom: false,
-          updated_at: updatedAt,
+          updated_at: stored ? updatedAt : SEEDED_AT,
         }),
       )
     }),
     ...storedExercises
       .map((exercise) => ExerciseSchema.parse(exercise))
-      .filter((exercise) => !exercise.custom && !catalogById.has(exercise.id))
+      .filter((exercise) => !hashUnchanged && !exercise.custom && !catalogById.has(exercise.id))
       .map((exercise) =>
         exerciseStore.put(
           ExerciseSchema.parse({

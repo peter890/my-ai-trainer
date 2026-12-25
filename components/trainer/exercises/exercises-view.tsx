@@ -10,7 +10,7 @@ import { ExerciseCatalog } from './exercise-catalog'
 import { AddExerciseCard } from './add-exercise-card'
 import { PlanGenerator } from './plan-generator'
 
-export function ExercisesView() {
+export function ExercisesView({ initialCatalogUpdated = false }: { initialCatalogUpdated?: boolean }) {
   const [records, setRecords] = useState<Exercise[]>([])
   const [preferences, setPreferences] = useState<ExercisePreferences>({
     excluded_exercise_ids: [],
@@ -18,7 +18,7 @@ export function ExercisesView() {
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [catalogUpdated, setCatalogUpdated] = useState(false)
+  const [catalogUpdated, setCatalogUpdated] = useState(initialCatalogUpdated)
 
   const loadCatalog = async () => {
     setLoading(true)
@@ -27,7 +27,7 @@ export function ExercisesView() {
       const result = await initializeExerciseCatalog()
       setRecords(result.exercises)
       setPreferences(result.preferences)
-      setCatalogUpdated(result.catalogUpdated)
+      setCatalogUpdated((current) => current || result.catalogUpdated)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Nie udało się wczytać katalogu ćwiczeń.')
     } finally {
@@ -42,7 +42,7 @@ export function ExercisesView() {
         if (cancelled) return
         setRecords(result.exercises)
         setPreferences(result.preferences)
-        setCatalogUpdated(result.catalogUpdated)
+        setCatalogUpdated((current) => current || result.catalogUpdated)
       })
       .catch((cause: unknown) => {
         if (cancelled) return
