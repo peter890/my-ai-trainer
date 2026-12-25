@@ -292,6 +292,46 @@ describe('generateWorkoutAnalysis', () => {
     })
   })
 
+  it('asks for recommendations and returns them apart from the Markdown', async () => {
+    const reply = 'Dobrze.\n\n```json\n{"recommendations":[{"exercise_id":"bench","next_weight_kg":62.5}]}\n```'
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: reply }] } }] }), { status: 200 }),
+    )
+
+    const analysis = await generateWorkoutAnalysis(
+      {
+        id: 'workout-1',
+        start_time: '2026-10-14T18:00:00.000Z',
+        end_time: '2026-10-14T19:00:00.000Z',
+        status: 'pending_finalization',
+        plan_name: 'Góra A',
+        paused_duration_ms: 0,
+        exercises: [
+          {
+            exercise_id: 'bench',
+            exercise_name: 'Wyciskanie',
+            sets: [{ set_number: 1, weight_kg: 60, reps: 8 }],
+            note_during_workout: '',
+          },
+        ],
+      },
+      undefined,
+      [],
+      [],
+      'gemini',
+      'api-key',
+      fetcher,
+    )
+
+    expect(analysis).toEqual({
+      feedback_text: 'Dobrze.',
+      recommendations: [{ exercise_id: 'bench', next_weight_kg: 62.5 }],
+    })
+    const body = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))
+    expect(body.generationConfig.maxOutputTokens).toBe(2048)
+    expect(body.contents[0].parts[0].text).toContain('"exercise_id": "bench"')
+  })
+
   it('explains rate limits without losing the workout survey', async () => {
     const fetcher = vi.fn(async () => new Response('', { status: 429 }))
     const workout = {

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { getAiProviderAdapter } from './ai-provider-registry'
+import { parseAnalysisResponse } from './ai-recommendations'
 import {
   AiProviderRequestError,
   AiProviderSchema,
@@ -7,16 +8,14 @@ import {
   type AiProvider,
 } from './ai-provider'
 import { getAiApiKey, parseAiApiKey } from './local-secrets'
-import { AI_FEEDBACK_MAX_LENGTH, AiAnalysisFeedbackSchema, GeneratedWorkoutPlanSchema } from './schemas'
+import { AI_FEEDBACK_MAX_LENGTH, AiAnalysisSchema, GeneratedWorkoutPlanSchema } from './schemas'
 import type { Exercise, LoggedSet, ProfileDocument, Workout } from './schemas'
 import { getCardioSummary } from './cardio'
 import { getWorkoutDurationMinutes } from './workout-duration'
 import { createWorkoutSummary } from './workout-summary'
 import type { Exercise as ExerciseView } from './trainer-data'
 
-const GeminiAnalysisSchema = z.object({
-  feedback_text: AiAnalysisFeedbackSchema,
-})
+const GeminiAnalysisSchema = AiAnalysisSchema.pick({ feedback_text: true, recommendations: true })
 
 const PlanGenerationGoalSchema = z.enum(['hypertrophy', 'strength', 'weight_loss', 'endurance'])
 const PlanGenerationLevelSchema = z.enum(['beginner', 'intermediate', 'advanced'])
@@ -162,6 +161,7 @@ export async function generateWorkoutAnalysis(
       exercises: workout.exercises.map((exercise) => {
         const progress = progressById.get(exercise.exercise_id)
         return {
+          exercise_id: exercise.exercise_id,
           exercise_name: exercise.exercise_name,
           note_during_workout: exercise.note_during_workout || undefined,
           sets: exercise.sets.map(toPromptSet),
@@ -203,17 +203,28 @@ ZADANIE
 3. Podaj konkretne wskazówki do wdrożenia na następnym treningu.
 
 FORMAT ODPOWIEDZI
-Zwróć odpowiedź jako ładnie sformatowany Markdown.`
+Najpierw analiza jako ładnie sformatowany Markdown. Po niej, na samym końcu, jeden blok \`\`\`json z zaleceniami na następny trening:
+\`\`\`json
+{"recommendations":[{"exercise_id":"...","next_weight_kg":62.5,"next_reps":8,"reason":"..."}]}
+\`\`\`
+- Po jednej pozycji dla ćwiczeń siłowych z current_workout, z exercise_id przepisanym z kontekstu. Cardio pomiń.
+- reason: jedno krótkie zdanie po polsku.
+- next_weight_kg może przekroczyć dzisiejszy najwyższy ciężar najwyżej o 2 typowe skoki obciążenia; przy bólu lub słabej formie zmniejsz go.
+- Limit 150 słów dotyczy tylko analizy, nie bloku JSON.`
 
   const text = await requestText(
     validProvider,
     validApiKey,
-    { prompt, maxOutputTokens: 512, temperature: 0.4, reasoningEffort: 'minimal', reasoningMaxTokens: 128 },
+    { prompt, maxOutputTokens: 2048, temperature: 0.4, reasoningEffort: 'minimal', reasoningMaxTokens: 128 },
     fetcher,
   )
-  if (!text) throw new Error('AI nie zwróciło treści analizy treningu.')
+  const analysis = parseAnalysisResponse(text, workout, catalog)
+  if (!analysis.feedback_text) throw new Error('AI nie zwróciło treści analizy treningu.')
 
-  return GeminiAnalysisSchema.parse({ feedback_text: text.slice(0, AI_FEEDBACK_MAX_LENGTH) })
+  return GeminiAnalysisSchema.parse({
+    ...analysis,
+    feedback_text: analysis.feedback_text.slice(0, AI_FEEDBACK_MAX_LENGTH),
+  })
 }
 
 export async function generateWorkoutPlan(
