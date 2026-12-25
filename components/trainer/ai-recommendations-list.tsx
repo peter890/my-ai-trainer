@@ -1,4 +1,4 @@
-import { numberFormat } from '@/lib/format'
+import { formatAiTarget } from '@/lib/format'
 import type { Workout } from '@/lib/schemas'
 
 export function AiRecommendationsList({ workout }: { workout: Workout }) {
@@ -11,10 +11,7 @@ export function AiRecommendationsList({ workout }: { workout: Workout }) {
       <h3 className="mb-2 text-sm font-semibold">Zalecenia AI na następny trening</h3>
       <ul className="flex flex-col gap-2">
         {recommendations.map((item) => {
-          const target = [
-            item.next_weight_kg === undefined ? undefined : `${numberFormat.format(item.next_weight_kg)} kg`,
-            item.next_reps === undefined ? undefined : `${item.next_reps} powt.`,
-          ].filter(Boolean).join(' × ')
+          const target = formatAiTarget(item)
           return (
             <li key={item.exercise_id} className="rounded-xl bg-secondary/50 p-3 text-sm">
               <p className="font-medium">

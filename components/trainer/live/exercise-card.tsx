@@ -1,7 +1,9 @@
-import { History, Lightbulb, Repeat2 } from 'lucide-react'
+import { Bot, History, Lightbulb, Repeat2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
+import { formatAiTarget } from '@/lib/format'
+import type { AiRecommendation } from '@/lib/schemas'
 
 type Props = {
   name: string
@@ -14,6 +16,8 @@ type Props = {
   doneSets: number
   hasAlternatives: boolean
   onSwap: () => void
+  aiRecommendation?: AiRecommendation
+  onApplyAiRecommendation: () => void
 }
 
 export function ExerciseCard({
@@ -27,7 +31,11 @@ export function ExerciseCard({
   doneSets,
   hasAlternatives,
   onSwap,
+  aiRecommendation,
+  onApplyAiRecommendation,
 }: Props) {
+  const aiTarget = aiRecommendation ? formatAiTarget(aiRecommendation) : ''
+
   return (
     <Card className="animate-in fade-in slide-in-from-bottom-2 duration-300">
       <CardContent className="flex flex-col gap-4">
@@ -53,6 +61,24 @@ export function ExerciseCard({
           <p className="-mt-2 text-xs text-muted-foreground">
             Zamiana jest dostępna przed zapisaniem pierwszej serii, aby zachować poprawną historię ćwiczenia.
           </p>
+        ) : null}
+
+        {aiRecommendation ? (
+          <div className="flex items-start gap-3 rounded-xl border border-primary/25 bg-primary/[0.05] p-3">
+            <Bot className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">Zalecenie AI</p>
+              {aiTarget ? <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">{aiTarget}</p> : null}
+              {aiRecommendation.reason ? (
+                <p className="mt-0.5 text-sm leading-relaxed text-foreground/90">{aiRecommendation.reason}</p>
+              ) : null}
+            </div>
+            {aiTarget ? (
+              <Button variant="outline" size="lg" onClick={onApplyAiRecommendation} className="shrink-0 rounded-xl">
+                Zastosuj
+              </Button>
+            ) : null}
+          </div>
         ) : null}
 
         <div className="flex gap-3 rounded-xl border border-warning/25 bg-warning/10 p-3">

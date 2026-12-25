@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { getExerciseAlternatives, toExerciseView } from './exercise-catalog'
-import type { CardioMetrics, Exercise, ProfileDocument, RestType, Workout, WorkoutPlan } from './schemas'
+import type { AiRecommendation, CardioMetrics, Exercise, ProfileDocument, RestType, Workout, WorkoutPlan } from './schemas'
 import type { ExercisePreferences } from './schemas'
 import { WorkoutSchema } from './schemas'
 import type { LoggedSet } from './trainer-data'
@@ -12,6 +12,7 @@ export type SessionAlternative = {
   restSeconds: number
   suggested: { weight: number; reps: number }
   lastTime: string
+  aiRecommendation?: AiRecommendation
   isCardio: boolean
 }
 
@@ -27,6 +28,8 @@ export type SessionExercise = {
   targetReps: string
   restSeconds: number
   suggested: { weight: number; reps: number }
+  /** Zalecenie AI z ostatniego treningu z tym ćwiczeniem. */
+  aiRecommendation?: AiRecommendation
   completedSets: LoggedSet[]
   completedCardio?: CardioMetrics
   isCardio: boolean
@@ -95,6 +98,15 @@ export function validateSetDraft(draft: SetDraft) {
   return SetDraftSchema.safeParse(draft)
 }
 
+export function applyAiRecommendation(draft: SetDraft, recommendation: AiRecommendation): SetDraft {
+  const { next_weight_kg: weight, next_reps: reps } = recommendation
+  return {
+    ...draft,
+    ...(weight === undefined ? {} : { weight: String(Number(weight.toFixed(2))) }),
+    ...(reps === undefined ? {} : { reps: String(reps) }),
+  }
+}
+
 function formatLastTime(sets: LoggedSet[]): string {
   if (sets.length === 0) return 'Brak danych'
   return sets
@@ -124,9 +136,12 @@ function getExercisePerformance(
   const currentSets = loggedSets(
     currentWorkout?.exercises.find((entry) => entry.exercise_id === exerciseId)?.sets ?? [],
   )
-  const latestHistoricalSets = historicalWorkouts
-    .map((workout) => workout.exercises.find((entry) => entry.exercise_id === exerciseId))
-    .find((entry) => entry && entry.sets.length > 0)
+  const latestWorkout = historicalWorkouts.find((workout) =>
+    workout.exercises.some((entry) => entry.exercise_id === exerciseId && entry.sets.length > 0),
+  )
+  const latestHistoricalSets = latestWorkout?.exercises.find(
+    (entry) => entry.exercise_id === exerciseId && entry.sets.length > 0,
+  )
   const historicalSets = loggedSets(latestHistoricalSets?.sets ?? [])
   const lastSet = currentSets.at(-1) ?? historicalSets.at(-1)
 
@@ -138,6 +153,7 @@ function getExercisePerformance(
       reps: lastSet ? lastSet.reps : 0,
     },
     lastTime: formatLastTime(historicalSets),
+    aiRecommendation: latestWorkout?.ai_analysis?.recommendations?.find((item) => item.exercise_id === exerciseId),
   }
 }
 
@@ -239,6 +255,7 @@ export function buildSessionExercises(
         restSeconds: getRestSeconds(alternative, restTimerDefaults),
         suggested: alternativePerformance.suggested,
         lastTime: alternativePerformance.lastTime,
+        aiRecommendation: alternativePerformance.aiRecommendation,
         isCardio: alternative.category === 'cardio' || alternative.rest_type === 'cardio',
       }
     })
@@ -255,6 +272,7 @@ export function buildSessionExercises(
       targetReps: planExercise.target_reps,
       restSeconds: getRestSeconds(exercise, restTimerDefaults),
       suggested: { weight: performance.suggested.weight, reps: suggestedReps },
+      aiRecommendation: performance.aiRecommendation,
       completedSets: performance.currentSets,
       completedCardio: currentExercise?.cardio,
       // Cel zapisany przy rozpoczęciu sesji wygrywa z później zmienionym planem.
