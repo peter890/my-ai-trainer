@@ -23,6 +23,16 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
+const completedWorkout = {
+  id: 'workout-1',
+  plan_name: 'Push',
+  start_time: '2026-10-14T18:30:00.000Z',
+  end_time: '2026-10-14T19:30:00.000Z',
+  updated_at: '2026-10-14T19:30:00.000Z',
+  status: 'completed' as const,
+  exercises: [],
+}
+
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>()
   return {
@@ -263,8 +273,9 @@ describe('google drive helpers', () => {
     }
 
     enqueueDriveSync('profile', profile, storage)
-    enqueueDriveSync('workouts', [], storage)
-    const result = await syncDriveReplica(profile, [])
+    const workouts = [completedWorkout]
+    enqueueDriveSync('workouts', workouts, storage)
+    const result = await syncDriveReplica(profile, workouts)
 
     expect(result.status).toBe('synced')
     const uploads = calls.filter((call) => call.method === 'POST')
@@ -516,7 +527,7 @@ describe('google drive helpers', () => {
       }) as typeof fetch,
     )
 
-    const result = await syncDriveReplica(profile, [])
+    const result = await syncDriveReplica(profile, [completedWorkout])
 
     expect(result.status).toBe('synced')
     expect(methods.some((call) => call.startsWith('PATCH ') && call.includes('existing-profile'))).toBe(true)

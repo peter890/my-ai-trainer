@@ -53,8 +53,9 @@ export function ProfileView({ required = false }: { required?: boolean }) {
   const [error, setError] = useState('')
   const [saveError, setSaveError] = useState('')
 
-  const loadProfile = async () => {
-    setStatus('loading')
+  const loadProfile = async ({ silent = false } = {}) => {
+    // A silent reload keeps the cards mounted, so they don't lose their state (e.g. a pending Drive conflict).
+    if (!silent) setStatus('loading')
     setError('')
 
     try {
@@ -89,7 +90,7 @@ export function ProfileView({ required = false }: { required?: boolean }) {
 
   useEffect(() => {
     const handleProfileDataChange = () => {
-      void loadProfile()
+      void loadProfile({ silent: true })
     }
 
     window.addEventListener(PROFILE_DATA_EVENT, handleProfileDataChange)

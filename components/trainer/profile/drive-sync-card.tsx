@@ -18,6 +18,7 @@ import {
   subscribeToGoogleDriveToken,
   syncDriveReplica,
 } from '@/lib/google-drive'
+import { restoreFromGoogleDrive } from '@/lib/drive-restore'
 import { getProfile, getWorkouts, importProfile, importWorkouts } from '@/lib/repositories'
 import { cn } from '@/lib/utils'
 
@@ -31,6 +32,7 @@ export function DriveSyncCard() {
   const [clearing, setClearing] = useState(false)
   const [clearError, setClearError] = useState('')
   const [conflictEntity, setConflictEntity] = useState<'profile' | 'workouts' | null>(null)
+  const [canRestore, setCanRestore] = useState(false)
 
   useEffect(() => {
     const syncState = () => {
@@ -128,6 +130,7 @@ export function DriveSyncCard() {
       setMessage(result.message)
       setError(result.status === 'conflict' ? result.message : '')
       setConflictEntity(result.status === 'conflict' ? result.entity ?? null : null)
+      setCanRestore(result.canRestore ?? false)
     } catch (cause) {
       setStatus('error')
       setError(cause instanceof Error ? cause.message : 'Nie udało się zsynchronizować danych z Google Drive.')
@@ -161,6 +164,31 @@ export function DriveSyncCard() {
       setStatus('error')
       setError(cause instanceof Error ? cause.message : 'Nie udało się zaimportować kopii z Google Drive.')
       setMessage('Importowanie zakończyło się błędem.')
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  const handleRestore = async () => {
+    if (!isGoogleDriveConnected()) return
+
+    setSyncing(true)
+    setError('')
+    setMessage('Przywracanie danych z Google Drive…')
+
+    try {
+      const { workoutCount } = await restoreFromGoogleDrive()
+      setConflictEntity(null)
+      await handleSyncNow()
+      setMessage(
+        workoutCount === 0
+          ? 'Przywrócono profil. Na Google Drive nie ma historii treningów.'
+          : `Przywrócono dane z Google Drive. Liczba treningów: ${workoutCount}.`,
+      )
+    } catch (cause) {
+      setStatus('error')
+      setError(cause instanceof Error ? cause.message : 'Nie udało się przywrócić danych z Google Drive.')
+      setMessage('Przywracanie zakończyło się błędem.')
     } finally {
       setSyncing(false)
     }
@@ -308,7 +336,7 @@ export function DriveSyncCard() {
           {conflictEntity ? (
             <button
               type="button"
-              onClick={() => void handleImportConflict()}
+              onClick={() => void (canRestore ? handleRestore() : handleImportConflict())}
               disabled={syncing}
               className={cn(
                 'flex h-11 items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 text-sm font-medium text-amber-200 hover:bg-amber-500/15',
@@ -318,7 +346,9 @@ export function DriveSyncCard() {
               {syncing ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
               {syncing
                 ? 'Importowanie…'
-                : conflictEntity === 'profile'
+                : canRestore
+                  ? 'Przywróć z Google Drive'
+                  : conflictEntity === 'profile'
                   ? 'Importuj profil z Google Drive'
                   : 'Importuj historię treningów z Google Drive'}
             </button>

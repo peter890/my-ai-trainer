@@ -19,6 +19,7 @@ import {
   type WorkoutPlan,
   type WorkoutPlanInput,
 } from './schemas'
+import { mergeRecordsById } from './backup'
 import { getDatabase, type TrainerDatabase } from './database'
 import { enqueueDriveSync } from './google-drive'
 
@@ -160,8 +161,18 @@ export async function importWorkouts(workouts: WorkoutInput[], database?: Databa
   const validWorkouts = WorkoutSchema.array().parse(workouts)
   const db = await databaseOrDefault(database)
   const transaction = db.transaction('workouts', 'readwrite')
-  await transaction.store.clear()
-  await Promise.all([...validWorkouts.map((workout) => transaction.store.put(workout)), transaction.done])
+  const localWorkouts = WorkoutSchema.array().parse(await transaction.store.getAll())
+  const merged = mergeRecordsById(localWorkouts, validWorkouts, new Date().toISOString())
+  await Promise.all([...merged.map((workout) => transaction.store.put(workout)), transaction.done])
+
+  // Drive needs the merged result only when it differs from what was imported.
+  if (typeof window !== 'undefined' && serializeById(merged) !== serializeById(validWorkouts)) {
+    enqueueDriveSync('workouts', merged)
+  }
+}
+
+function serializeById(workouts: Workout[]): string {
+  return JSON.stringify([...workouts].sort((left, right) => left.id.localeCompare(right.id)))
 }
 
 export async function getWorkout(id: string, database?: Database): Promise<Workout | undefined> {
