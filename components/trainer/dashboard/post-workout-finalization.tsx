@@ -147,20 +147,13 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
         throw new Error('Brakuje klucza API wybranego dostawcy AI. Dodaj go w profilu, aby wygenerować analizę.')
       }
 
-      const [profile, recentWorkouts] = await Promise.all([
-        getProfile(),
-        getWorkouts().then((items) =>
-          items
-            .filter((item) => item.status === 'completed')
-            .sort((a, b) => Date.parse(b.start_time) - Date.parse(a.start_time))
-            .slice(0, 3),
-        ),
-      ])
+      const [profile, workouts, exercises] = await Promise.all([getProfile(), getWorkouts(), getExercises()])
 
       const analysis = await generateWorkoutAnalysis(
         surveyWorkout,
         profile,
-        recentWorkouts,
+        workouts,
+        exercises,
         provider,
         apiKey,
       )
@@ -340,8 +333,9 @@ export function PostWorkoutFinalization({ onFinalized }: { onFinalized: () => vo
             <span className="text-muted-foreground">
               Zgadzam się wysłać do wybranego dostawcy AI dane tej sesji (plan, ćwiczenia, serie i czas), ankietę energii i
               notatki po treningu i przy ćwiczeniach, dane profilu (płeć, wiek, wzrost, aktualna waga, cel, poziom,
-              wykluczone ćwiczenia oraz opis kontuzji i ograniczeń) oraz
-              podsumowania maksymalnie 3 ostatnich treningów. Klucz API jest przechowywany lokalnie, używany wyłącznie do
+              wykluczone ćwiczenia oraz opis kontuzji i ograniczeń),
+              podsumowania maksymalnie 3 ostatnich treningów, wyniki z maksymalnie 3 ostatnich sesji każdego z dzisiejszych
+              ćwiczeń (z datami i celami serii) oraz liczbę serii na partię mięśniową w tygodniu treningu. Klucz API jest przechowywany lokalnie, używany wyłącznie do
               tego żądania i nie trafia do historii ani synchronizacji Drive.
             </span>
           </label>
