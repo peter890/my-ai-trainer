@@ -262,6 +262,7 @@ export async function generateWorkoutPlan(
           excluded: z.boolean(),
           active: z.boolean(),
           custom: z.boolean().optional(),
+          archived: z.boolean().optional(),
         })
         .strict(),
     )

@@ -389,6 +389,7 @@ describe('generateWorkoutPlan', () => {
       favorite: true,
       excluded: false,
       active: true,
+      archived: false,
     },
     {
       id: 'lat_pulldown',
@@ -400,6 +401,7 @@ describe('generateWorkoutPlan', () => {
       favorite: false,
       excluded: false,
       active: true,
+      archived: false,
     },
   ]
 

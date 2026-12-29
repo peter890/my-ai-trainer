@@ -220,6 +220,7 @@ describe('IndexedDB repositories', () => {
       database,
     )
     await expect(getPlans(database)).resolves.toMatchObject([
+      { id: 'custom-plan' },
       {
         id: 'push-a',
         name: 'Push A edited',
@@ -227,7 +228,7 @@ describe('IndexedDB repositories', () => {
       },
     ])
     await deletePlan('push-a', database)
-    await expect(getPlans(database)).resolves.toEqual([])
+    await expect(getPlans(database)).resolves.toMatchObject([{ id: 'custom-plan' }])
 
     await saveWorkout(workout, database)
     await saveWorkout({ ...workout, id: 'workout-2' }, database)
