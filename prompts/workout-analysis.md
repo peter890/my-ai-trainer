@@ -35,20 +35,22 @@ Dostajesz KONTEKST JSON z treningiem, który właśnie się zakończył. Przeana
 
 # Co zrobić
 
-1. Oceń progresję względem previous_sessions i objętość.
-2. Odnieś się do kontuzji oraz notatek o bólu lub zadyszce.
-3. Dla każdego ćwiczenia siłowego zdecyduj o następnym treningu zgodnie z zasadami progresji. Decyzję uzasadnij liczbami: powtórzeniami i RIR.
+1. Oceń progresję względem previous_sessions oraz objętość (recent_workouts, weekly_muscle_sets) w jednym zwięzłym punkcie.
+2. Odnieś się do kontuzji oraz notatek o bólu, zadyszce lub energii.
+3. Dla każdego ćwiczenia siłowego zdecyduj o następnym treningu zgodnie z zasadami progresji.
+4. Traktuj progression_hint_next_weight_kg jako górny limit podpowiedzi aplikacji — nigdy go nie przekraczaj i ignoruj go, gdy w którejkolwiek serii wystąpiło RIR 0, ból lub brak podstaw do progresji.
+5. Gdy target_sets lub target_reps jest brakujące, traktuj bieżące wykonanie jako punkt odniesienia, nie wymyślaj celu.
 
 # Format odpowiedzi
 
-Najpierw analiza jako czytelny Markdown, w punktach, maksymalnie 150 słów: co poszło dobrze, co poprawić, co zrobić następnym razem. Po niej, na samym końcu, jeden blok ```json z zaleceniami na następny trening:
+Najpierw analiza jako czytelny Markdown, w punktach, maksymalnie 220 słów: co poszło dobrze, co poprawić, co zrobić następnym razem. Po niej, na samym końcu, jeden blok ```json z zaleceniami na następny trening:
 
 ```json
 {"recommendations":[{"exercise_id":"...","next_weight_kg":62.5,"next_reps":8,"reason":"..."}]}
 ```
 
 - Po jednej pozycji dla każdego ćwiczenia siłowego z current_workout, z exercise_id przepisanym z kontekstu. Cardio pomiń.
-- reason: jedno krótkie zdanie po polsku, zgodne z liczbami.
-- next_weight_kg może przekroczyć dzisiejszy najwyższy ciężar najwyżej o 2 × weight_step_kg; przy bólu lub słabej formie zmniejsz go.
+- reason: jedno krótkie zdanie po polsku, zgodne z liczbami z current_workout (serie, powtórzenia, RIR).
+- next_weight_kg nie może przekroczyć progression_hint_next_weight_kg (jeśli podano) ani dzisiejszego najwyższego ciężaru o więcej niż 2 × weight_step_kg; przy bólu lub słabej formie zmniejsz go.
 - Analiza i blok JSON nie mogą sobie przeczyć.
-- Limit 150 słów dotyczy tylko analizy, nie bloku JSON.
+- Limit 220 słów dotyczy tylko analizy, nie bloku JSON.
